@@ -1,0 +1,60 @@
+// Agentic GraphRAG Round 2 - graph schema.
+// Applied by src/tgrag/graph/admin.py as a global schema change on graph {GRAPH}.
+
+ADD VERTEX Document (PRIMARY_ID doc_id STRING, title STRING, title_norm STRING, kind STRING,
+    infobox_type STRING, synthetic BOOL, approx_tokens INT, lead STRING, infobox_json STRING, body STRING)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX Games (PRIMARY_ID games_id STRING, year INT, season STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX Sport (PRIMARY_ID sport_id STRING, name STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX EventFamily (PRIMARY_ID family_id STRING, sport STRING, season STRING, gender STRING, core STRING)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX OlympicEvent (PRIMARY_ID doc_id STRING, title STRING, sport STRING, sport_key STRING, year INT,
+    season STRING, event_name STRING, gender STRING, core STRING, venue STRING, date_raw STRING,
+    competitors INT, nations INT, win_value STRING, prev_year INT, next_year INT, synthetic BOOL,
+    family STRING, medals_json STRING)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX MedalAward (PRIMARY_ID award_id STRING, medal STRING, noc STRING, team BOOL, athletes STRING,
+    year INT, event_name STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX NOC (PRIMARY_ID code STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX Athlete (PRIMARY_ID akey STRING, name STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX Venue (PRIMARY_ID vkey STRING, name STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX Film (PRIMARY_ID doc_id STRING, title STRING, title_norm STRING, year INT, gross DOUBLE,
+    gross_cur STRING, gross_raw STRING, budget DOUBLE, budget_cur STRING, budget_raw STRING, runtime STRING,
+    country STRING, language STRING, studio STRING, based_on STRING, starring_raw STRING, credits_norm STRING)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX Person (PRIMARY_ID pkey STRING, name STRING, doc_id STRING) WITH primary_id_as_attribute="true";
+ADD VERTEX OfficeTerm (PRIMARY_ID term_id STRING, doc_id STRING, holder STRING, office STRING,
+    office_norm STRING, ord STRING, term_start STRING, term_end STRING, start_year INT, end_year INT, slot INT)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX SourceRecord (PRIMARY_ID doc_id STRING, title STRING, source STRING, published_raw STRING,
+    published_utc STRING, authority_rank INT, authority_label STRING, body STRING)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX Chunk (PRIMARY_ID chunk_id STRING, doc_id STRING, ordinal INT, passage STRING, clen INT)
+    WITH primary_id_as_attribute="true";
+ADD VERTEX Term (PRIMARY_ID term STRING, df INT) WITH primary_id_as_attribute="true";
+
+ADD DIRECTED EDGE EVENT_DOC (FROM OlympicEvent, TO Document) WITH REVERSE_EDGE="DOC_EVENT";
+ADD DIRECTED EDGE FILM_DOC (FROM Film, TO Document) WITH REVERSE_EDGE="DOC_FILM";
+ADD DIRECTED EDGE SOURCE_DOC (FROM SourceRecord, TO Document) WITH REVERSE_EDGE="DOC_SOURCE";
+ADD DIRECTED EDGE TERM_DOC (FROM OfficeTerm, TO Document) WITH REVERSE_EDGE="DOC_TERM";
+ADD DIRECTED EDGE PERSON_DOC (FROM Person, TO Document) WITH REVERSE_EDGE="DOC_PERSON";
+ADD DIRECTED EDGE IN_GAMES (FROM OlympicEvent, TO Games) WITH REVERSE_EDGE="GAMES_EVENT";
+ADD DIRECTED EDGE OF_SPORT (FROM OlympicEvent, TO Sport) WITH REVERSE_EDGE="SPORT_EVENT";
+ADD DIRECTED EDGE IN_FAMILY (FROM OlympicEvent, TO EventFamily) WITH REVERSE_EDGE="FAMILY_EVENT";
+ADD DIRECTED EDGE AT_VENUE (FROM OlympicEvent, TO Venue) WITH REVERSE_EDGE="VENUE_EVENT";
+ADD DIRECTED EDGE NEXT_GAMES (FROM Games, TO Games) WITH REVERSE_EDGE="PREV_GAMES";
+ADD DIRECTED EDGE HAS_AWARD (FROM OlympicEvent, TO MedalAward) WITH REVERSE_EDGE="AWARD_OF";
+ADD DIRECTED EDGE AWARDED_TO (FROM MedalAward, TO Athlete) WITH REVERSE_EDGE="WON_AWARD";
+ADD DIRECTED EDGE AWARD_NOC (FROM MedalAward, TO NOC) WITH REVERSE_EDGE="NOC_AWARD";
+ADD DIRECTED EDGE RESULT (FROM OlympicEvent, TO Athlete, place INT, rank_raw STRING, noc STRING, mark STRING, status STRING) WITH REVERSE_EDGE="HAS_RESULT";
+ADD DIRECTED EDGE DIRECTED (FROM Person, TO Film) WITH REVERSE_EDGE="DIRECTED_BY";
+ADD DIRECTED EDGE ACTED_IN (FROM Person, TO Film) WITH REVERSE_EDGE="HAS_ACTOR";
+ADD DIRECTED EDGE PRODUCED (FROM Person, TO Film) WITH REVERSE_EDGE="PRODUCED_BY";
+ADD DIRECTED EDGE WROTE (FROM Person, TO Film) WITH REVERSE_EDGE="WRITTEN_BY";
+ADD DIRECTED EDGE HELD_OFFICE (FROM Person, TO OfficeTerm) WITH REVERSE_EDGE="OFFICE_HOLDER";
+ADD DIRECTED EDGE PRECEDED_BY (FROM OfficeTerm, TO Person) WITH REVERSE_EDGE="PREDECESSOR_IN";
+ADD DIRECTED EDGE SUCCEEDED_BY (FROM OfficeTerm, TO Person) WITH REVERSE_EDGE="SUCCESSOR_IN";
+ADD DIRECTED EDGE ABOUT_EVENT (FROM SourceRecord, TO OlympicEvent, score DOUBLE, basis STRING) WITH REVERSE_EDGE="EVENT_SOURCE";
+ADD DIRECTED EDGE REFERS_TO (FROM SourceRecord, TO SourceRecord, via STRING) WITH REVERSE_EDGE="REFERRED_BY";
+ADD DIRECTED EDGE HAS_CHUNK (FROM Document, TO Chunk) WITH REVERSE_EDGE="CHUNK_OF";
+ADD DIRECTED EDGE HAS_TERM (FROM Chunk, TO Term, tf INT) WITH REVERSE_EDGE="TERM_IN";

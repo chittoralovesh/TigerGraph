@@ -1,0 +1,14 @@
+# TigerGraph Community Edition, pinned for reproducibility.
+services:
+  tigergraph:
+    image: tigergraph/community:4.2.5
+    container_name: tg-agentic-r2
+    hostname: tigergraph
+    ports:
+      - "14240:14240"   # GSQL server / GraphStudio / REST gateway
+      - "9000:9000"     # RESTPP (installed queries)
+    ulimits:
+      nofile:
+        soft: 1000000
+        hard: 1000000
+    restart: unless-stopped

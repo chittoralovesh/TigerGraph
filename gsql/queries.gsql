@@ -1,0 +1,220 @@
+// Agentic GraphRAG Round 2 - general-purpose, parameterised queries.
+// Nothing here knows about any particular question: every query is a filter,
+// aggregation or traversal over the schema, parameterised by the agent's plan.
+// Empty strings / zero mean "no filter". *_pat parameters are SQL LIKE patterns
+// built by the tool layer from normalised text (see src/tgrag/agent/tools.py).
+
+// ---------------------------------------------------------------- Olympic events
+CREATE OR REPLACE QUERY find_events(STRING sport_pat = "", INT yr = 0, STRING season = "",
+    STRING gender = "", STRING core_exact = "", STRING core_pat = "", STRING noc = "",
+    STRING medal = "", INT lim = 400) SYNTAX V2 {
+  Ev = SELECT e FROM OlympicEvent:e
+       WHERE (sport_pat == "" OR e.sport_key LIKE sport_pat)
+         AND (yr == 0 OR e.year == yr)
+         AND (season == "" OR e.season == season)
+         AND (gender == "" OR e.gender == gender)
+         AND (core_exact == "" OR e.core == core_exact)
+         AND (core_pat == "" OR e.core LIKE core_pat);
+  IF noc != "" OR medal != "" THEN
+    Ev = SELECT e FROM Ev:e -(HAS_AWARD>)- MedalAward:w
+         WHERE (noc == "" OR w.noc == noc) AND (medal == "" OR w.medal == medal);
+  END;
+  Ev = SELECT e FROM Ev:e ORDER BY e.year ASC, e.event_name ASC LIMIT lim;
+  PRINT Ev[Ev.title, Ev.sport, Ev.year, Ev.season, Ev.event_name, Ev.gender, Ev.core, Ev.venue, Ev.date_raw,
+           Ev.competitors, Ev.nations, Ev.win_value, Ev.synthetic, Ev.medals_json] AS events;
+}
+
+CREATE OR REPLACE QUERY medal_table(STRING sport_pat = "", INT yr = 0, STRING season = "",
+    STRING gender = "", STRING core_pat = "") SYNTAX V2 {
+  MapAccum<STRING, SumAccum<INT>> @@gold, @@silver, @@bronze;
+  MapAccum<STRING, ListAccum<STRING>> @@detail;
+  SumAccum<INT> @@n_events;
+  Ev = SELECT e FROM OlympicEvent:e
+       WHERE (sport_pat == "" OR e.sport_key LIKE sport_pat)
+         AND (yr == 0 OR e.year == yr)
+         AND (season == "" OR e.season == season)
+         AND (gender == "" OR e.gender == gender)
+         AND (core_pat == "" OR e.core LIKE core_pat)
+       POST-ACCUM (e) @@n_events += 1;
+  W = SELECT w FROM Ev:e -(HAS_AWARD>)- MedalAward:w
+      WHERE w.noc != ""
+      ACCUM
+        IF w.medal == "gold" THEN @@gold += (w.noc -> 1)
+        ELSE IF w.medal == "silver" THEN @@silver += (w.noc -> 1)
+        ELSE @@bronze += (w.noc -> 1) END,
+        @@detail += (w.noc -> (w.medal + " | " + to_string(e.year) + " " + e.event_name + " | " + w.athletes + " | " + e.doc_id));
+  PRINT @@n_events AS n_events, @@gold AS gold, @@silver AS silver, @@bronze AS bronze, @@detail AS detail;
+}
+
+CREATE OR REPLACE QUERY repeat_winners(STRING sport_pat = "", STRING season = "", STRING gender = "",
+    STRING medal = "gold", INT min_wins = 2, BOOL individual_only = TRUE) SYNTAX V2 {
+  MapAccum<STRING, SetAccum<INT>> @fam_years;
+  MapAccum<STRING, SetAccum<STRING>> @fam_docs;
+  MapAccum<STRING, SetAccum<STRING>> @fam_names;
+  MapAccum<STRING, SetAccum<STRING>> @fam_nocs;
+  SetAccum<STRING> @keep;
+  Ev = SELECT e FROM OlympicEvent:e
+       WHERE (sport_pat == "" OR e.sport_key LIKE sport_pat)
+         AND (season == "" OR e.season == season)
+         AND (gender == "" OR e.gender == gender);
+  A = SELECT a FROM Ev:e -(HAS_AWARD>)- MedalAward:w -(AWARDED_TO>)- Athlete:a
+      WHERE (medal == "" OR w.medal == medal) AND (individual_only == FALSE OR w.team == FALSE)
+      ACCUM a.@fam_years += (e.family -> e.year), a.@fam_docs += (e.family -> e.doc_id),
+            a.@fam_names += (e.family -> e.event_name), a.@fam_nocs += (e.family -> w.noc);
+  A = SELECT a FROM A:a
+      POST-ACCUM (a) FOREACH (k, v) IN a.@fam_years DO
+                   IF v.size() >= min_wins THEN a.@keep += k END
+                 END
+      HAVING a.@keep.size() > 0;
+  PRINT A[A.name, A.@keep, A.@fam_years, A.@fam_docs, A.@fam_names, A.@fam_nocs] AS athletes;
+}
+
+CREATE OR REPLACE QUERY athlete_medals(STRING name_pat) SYNTAX V2 {
+  TYPEDEF TUPLE<STRING athlete, STRING medal, STRING noc, INT yr, STRING season, STRING sport,
+                STRING event_name, BOOL team, STRING doc_id> MedalRow;
+  TYPEDEF TUPLE<STRING athlete, STRING rank_raw, STRING noc, STRING mark, STRING status, INT yr,
+                STRING sport, STRING event_name, STRING doc_id> ResultRow;
+  ListAccum<MedalRow> @@medals;
+  ListAccum<ResultRow> @@results;
+  A = SELECT a FROM Athlete:a WHERE a.akey LIKE name_pat;
+  M = SELECT e FROM A:a -(WON_AWARD>)- MedalAward:w -(AWARD_OF>)- OlympicEvent:e
+      ACCUM @@medals += MedalRow(a.name, w.medal, w.noc, e.year, e.season, e.sport, e.event_name, w.team, e.doc_id);
+  R = SELECT e FROM A:a -(HAS_RESULT>:r)- OlympicEvent:e
+      ACCUM @@results += ResultRow(a.name, r.rank_raw, r.noc, r.mark, r.status, e.year, e.sport, e.event_name, e.doc_id);
+  PRINT A[A.name] AS athletes, @@medals AS medals, @@results AS results;
+}
+
+CREATE OR REPLACE QUERY event_evidence(SET<STRING> event_ids) SYNTAX V2 {
+  TYPEDEF TUPLE<STRING doc_id, INT place, STRING rank_raw, STRING athlete, STRING noc, STRING mark,
+                STRING status> ResRow;
+  ListAccum<ResRow> @@results;
+  SetAccum<STRING> @linked_events;
+  MaxAccum<DOUBLE> @link_score;
+  SetAccum<STRING> @refers;
+  E = to_vertex_set(event_ids, "OlympicEvent");
+  S = SELECT s FROM E:e -(EVENT_SOURCE>:x)- SourceRecord:s
+      ACCUM s.@linked_events += e.doc_id, s.@link_score += x.score;
+  S2 = SELECT t FROM S:s -(REFERS_TO>)- SourceRecord:t
+       ACCUM s.@refers += t.doc_id, t.@linked_events += ("referenced by " + s.doc_id);
+  S3 = SELECT t FROM S:s -(REFERRED_BY>)- SourceRecord:t
+       ACCUM t.@refers += s.doc_id, t.@linked_events += ("refers to " + s.doc_id);
+  Sall = S UNION S2 UNION S3;
+  R = SELECT e FROM E:e -(RESULT>:r)- Athlete:a
+      ACCUM @@results += ResRow(e.doc_id, r.place, r.rank_raw, a.name, r.noc, r.mark, r.status);
+  D = SELECT d FROM E:e -(EVENT_DOC>)- Document:d;
+  PRINT E[E.title, E.year, E.season, E.event_name, E.venue, E.date_raw, E.competitors, E.nations,
+          E.win_value, E.medals_json, E.synthetic] AS events;
+  PRINT D[D.title, D.synthetic, D.approx_tokens, D.body] AS documents;
+  PRINT Sall[Sall.title, Sall.source, Sall.published_raw, Sall.published_utc, Sall.authority_rank,
+             Sall.authority_label, Sall.body, Sall.@linked_events, Sall.@link_score, Sall.@refers] AS sources;
+  PRINT @@results AS results;
+}
+
+CREATE OR REPLACE QUERY list_games() SYNTAX V2 {
+  SumAccum<INT> @n_events;
+  SetAccum<STRING> @next;
+  G = SELECT g FROM Games:g -(GAMES_EVENT>)- OlympicEvent:e ACCUM g.@n_events += 1;
+  G2 = SELECT g FROM Games:g -(NEXT_GAMES>)- Games:h ACCUM g.@next += h.games_id;
+  All = {Games.*};
+  PRINT All[All.year, All.season, All.@n_events, All.@next] AS games;
+}
+
+// ---------------------------------------------------------------- films and officeholders
+CREATE OR REPLACE QUERY film_search(STRING title_pat = "", STRING person_pat = "", STRING role = "",
+    INT year_from = 0, INT year_to = 0, INT lim = 300) SYNTAX V2 {
+  SetAccum<STRING> @directors, @stars, @producers, @writers, @matched_role;
+  F = {Film.*};
+  IF person_pat != "" THEN
+    P = SELECT p FROM Person:p WHERE p.pkey LIKE person_pat;
+    F1 = SELECT f FROM P:p -((DIRECTED>|ACTED_IN>|PRODUCED>|WROTE>):x)- Film:f
+         WHERE role == "" OR x.type == role
+         ACCUM f.@matched_role += x.type;
+    IF role == "" OR role == "ACTED_IN" THEN
+      F2 = SELECT f FROM Film:f WHERE f.credits_norm LIKE person_pat AND f.@matched_role.size() == 0
+           POST-ACCUM (f) f.@matched_role += "credits_text";
+      F = F1 UNION F2;
+    ELSE
+      F = F1;
+    END;
+  END;
+  F = SELECT f FROM F:f
+      WHERE (title_pat == "" OR f.title_norm LIKE title_pat)
+        AND (year_from == 0 OR f.year >= year_from)
+        AND (year_to == 0 OR f.year <= year_to)
+      LIMIT lim;
+  X = SELECT p FROM F:f -(DIRECTED_BY>)- Person:p ACCUM f.@directors += p.name;
+  X = SELECT p FROM F:f -(HAS_ACTOR>)- Person:p ACCUM f.@stars += p.name;
+  X = SELECT p FROM F:f -(PRODUCED_BY>)- Person:p ACCUM f.@producers += p.name;
+  X = SELECT p FROM F:f -(WRITTEN_BY>)- Person:p ACCUM f.@writers += p.name;
+  PRINT F[F.title, F.year, F.gross, F.gross_cur, F.gross_raw, F.budget, F.budget_cur, F.budget_raw,
+          F.runtime, F.country, F.language, F.studio, F.based_on, F.@directors, F.@stars, F.@producers,
+          F.@writers, F.@matched_role] AS films;
+}
+
+CREATE OR REPLACE QUERY office_chain(STRING name_pat, INT hops = 2) SYNTAX V2 {
+  SetAccum<STRING> @preds, @succs, @holders;
+  OrAccum @visited;
+  SetAccum<VERTEX<OfficeTerm>> @@terms;
+  Frontier = SELECT p FROM Person:p WHERE p.pkey LIKE name_pat POST-ACCUM (p) p.@visited += TRUE;
+  Start = Frontier;
+  INT i = 0;
+  WHILE i < hops DO
+    T1 = SELECT t FROM Frontier:p -(HELD_OFFICE>)- OfficeTerm:t ACCUM @@terms += t;
+    T2 = SELECT t FROM Frontier:p -((PREDECESSOR_IN>|SUCCESSOR_IN>))- OfficeTerm:t ACCUM @@terms += t;
+    T = T1 UNION T2;
+    N1 = SELECT q FROM T:t -((PRECEDED_BY>|SUCCEEDED_BY>|OFFICE_HOLDER>))- Person:q WHERE q.@visited == FALSE
+         POST-ACCUM (q) q.@visited += TRUE;
+    Frontier = N1;
+    i = i + 1;
+  END;
+  Terms = {@@terms};
+  X = SELECT q FROM Terms:t -(PRECEDED_BY>)- Person:q ACCUM t.@preds += q.name;
+  X = SELECT q FROM Terms:t -(SUCCEEDED_BY>)- Person:q ACCUM t.@succs += q.name;
+  X = SELECT q FROM Terms:t -(OFFICE_HOLDER>)- Person:q ACCUM t.@holders += q.name;
+  PRINT Start[Start.name, Start.doc_id] AS matched_people;
+  PRINT Terms[Terms.doc_id, Terms.holder, Terms.office, Terms.ord, Terms.term_start, Terms.term_end,
+              Terms.start_year, Terms.end_year, Terms.slot, Terms.@preds, Terms.@succs] AS terms;
+}
+
+// ---------------------------------------------------------------- text and documents
+CREATE OR REPLACE QUERY text_search(SET<STRING> terms, INT k = 8, SET<STRING> within) SYNTAX V2 {
+  SumAccum<DOUBLE> @score;
+  SetAccum<STRING> @hits;
+  MaxAccum<STRING> @title;
+  SumAccum<DOUBLE> @@total_len;
+  SumAccum<INT> @@n_chunks;
+  All = SELECT c FROM Chunk:c POST-ACCUM (c) @@total_len += c.clen, @@n_chunks += 1;
+  DOUBLE avgdl = @@total_len / @@n_chunks;
+  DOUBLE nn = @@n_chunks;
+  T = to_vertex_set(terms, "Term");
+  C = SELECT c FROM T:t -(TERM_IN>:x)- Chunk:c
+      WHERE within.size() == 0 OR within.contains(c.doc_id)
+      ACCUM c.@score += log(1.0 + (nn - t.df + 0.5) / (t.df + 0.5))
+                        * (x.tf * 2.2) / (x.tf + 1.2 * (0.25 + 0.75 * c.clen / avgdl)),
+            c.@hits += t.term
+      ORDER BY c.@score DESC, c.chunk_id ASC
+      LIMIT k;
+  D = SELECT d FROM C:c -(CHUNK_OF>)- Document:d ACCUM c.@title += d.title;
+  PRINT C[C.doc_id, C.ordinal, C.passage, C.@score, C.@hits, C.@title] AS passages;
+}
+
+CREATE OR REPLACE QUERY get_documents(SET<STRING> doc_ids) SYNTAX V2 {
+  D = to_vertex_set(doc_ids, "Document");
+  PRINT D[D.title, D.kind, D.infobox_type, D.synthetic, D.approx_tokens, D.lead, D.infobox_json, D.body] AS documents;
+}
+
+CREATE OR REPLACE QUERY lookup_entities(STRING pat, INT lim = 25) SYNTAX V2 {
+  Docs = SELECT d FROM Document:d WHERE d.title_norm LIKE pat LIMIT lim;
+  Ath = SELECT a FROM Athlete:a WHERE a.akey LIKE pat LIMIT lim;
+  Ppl = SELECT p FROM Person:p WHERE p.pkey LIKE pat LIMIT lim;
+  Fam = SELECT f FROM EventFamily:f WHERE f.family_id LIKE pat LIMIT lim;
+  PRINT Docs[Docs.title, Docs.kind] AS documents, Ath[Ath.name] AS athletes, Ppl[Ppl.name, Ppl.doc_id] AS people,
+        Fam[Fam.sport, Fam.season, Fam.gender, Fam.core] AS event_families;
+}
+
+CREATE OR REPLACE QUERY source_events(SET<STRING> source_ids) SYNTAX V2 {
+  // Events that the given source records are linked to (provenance -> event hop).
+  S = to_vertex_set(source_ids, "SourceRecord");
+  E = SELECT e FROM S:s -(ABOUT_EVENT>)- OlympicEvent:e;
+  PRINT E[E.title] AS events;
+}

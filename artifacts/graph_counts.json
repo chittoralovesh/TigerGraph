@@ -1,0 +1,317 @@
+{
+  "graph": "AgenticR2",
+  "vertices": {
+    "Athlete": 11885,
+    "Chunk": 49121,
+    "Document": 3530,
+    "EventFamily": 654,
+    "Film": 546,
+    "Games": 24,
+    "MedalAward": 8457,
+    "NOC": 145,
+    "OfficeTerm": 240,
+    "OlympicEvent": 2709,
+    "Person": 3891,
+    "SourceRecord": 39,
+    "Sport": 49,
+    "Term": 149026,
+    "Venue": 388
+  },
+  "edges": {
+    "ABOUT_EVENT": 47,
+    "ACTED_IN": 3084,
+    "AT_VENUE": 2646,
+    "AWARDED_TO": 11079,
+    "AWARD_NOC": 8429,
+    "AWARD_OF": 8457,
+    "CHUNK_OF": 49121,
+    "DIRECTED": 555,
+    "DIRECTED_BY": 555,
+    "DOC_EVENT": 2709,
+    "DOC_FILM": 546,
+    "DOC_PERSON": 165,
+    "DOC_SOURCE": 39,
+    "DOC_TERM": 240,
+    "EVENT_DOC": 2709,
+    "EVENT_SOURCE": 47,
+    "FAMILY_EVENT": 2709,
+    "FILM_DOC": 546,
+    "GAMES_EVENT": 2709,
+    "HAS_ACTOR": 3084,
+    "HAS_AWARD": 8457,
+    "HAS_CHUNK": 49121,
+    "HAS_RESULT": 6039,
+    "HAS_TERM": 2498828,
+    "HELD_OFFICE": 240,
+    "IN_FAMILY": 2709,
+    "IN_GAMES": 2709,
+    "NEXT_GAMES": 22,
+    "NOC_AWARD": 8429,
+    "OFFICE_HOLDER": 240,
+    "OF_SPORT": 2709,
+    "PERSON_DOC": 165,
+    "PRECEDED_BY": 229,
+    "PREDECESSOR_IN": 229,
+    "PREV_GAMES": 22,
+    "PRODUCED": 1144,
+    "PRODUCED_BY": 1144,
+    "REFERRED_BY": 2,
+    "REFERS_TO": 2,
+    "RESULT": 6039,
+    "SOURCE_DOC": 39,
+    "SPORT_EVENT": 2709,
+    "SUCCEEDED_BY": 234,
+    "SUCCESSOR_IN": 234,
+    "TERM_DOC": 240,
+    "TERM_IN": 2498828,
+    "VENUE_EVENT": 2646,
+    "WON_AWARD": 11079,
+    "WRITTEN_BY": 949,
+    "WROTE": 949
+  },
+  "total_vertices": 230704,
+  "total_edges": 5205862,
+  "load_report": {
+    "Document": {
+      "lines": 3530,
+      "valid": 3530,
+      "rejected": 0,
+      "seconds": 5.4
+    },
+    "Games": {
+      "lines": 24,
+      "valid": 24,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "Sport": {
+      "lines": 49,
+      "valid": 49,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "EventFamily": {
+      "lines": 654,
+      "valid": 654,
+      "rejected": 0,
+      "seconds": 0.2
+    },
+    "OlympicEvent": {
+      "lines": 2709,
+      "valid": 2709,
+      "rejected": 0,
+      "seconds": 0.3
+    },
+    "MedalAward": {
+      "lines": 8457,
+      "valid": 8457,
+      "rejected": 0,
+      "seconds": 0.3
+    },
+    "NOC": {
+      "lines": 145,
+      "valid": 145,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "Athlete": {
+      "lines": 11885,
+      "valid": 11885,
+      "rejected": 0,
+      "seconds": 0.4
+    },
+    "Venue": {
+      "lines": 388,
+      "valid": 388,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "Film": {
+      "lines": 546,
+      "valid": 546,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "Person": {
+      "lines": 3891,
+      "valid": 3891,
+      "rejected": 0,
+      "seconds": 0.3
+    },
+    "OfficeTerm": {
+      "lines": 240,
+      "valid": 240,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "SourceRecord": {
+      "lines": 39,
+      "valid": 39,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "Chunk": {
+      "lines": 49121,
+      "valid": 49121,
+      "rejected": 0,
+      "seconds": 3.7
+    },
+    "Term": {
+      "lines": 149026,
+      "valid": 149026,
+      "rejected": 0,
+      "seconds": 3.0
+    },
+    "EVENT_DOC": {
+      "lines": 2709,
+      "valid": 2709,
+      "rejected": 0,
+      "seconds": 0.2
+    },
+    "FILM_DOC": {
+      "lines": 546,
+      "valid": 546,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "SOURCE_DOC": {
+      "lines": 39,
+      "valid": 39,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "TERM_DOC": {
+      "lines": 240,
+      "valid": 240,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "PERSON_DOC": {
+      "lines": 165,
+      "valid": 165,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "IN_GAMES": {
+      "lines": 2709,
+      "valid": 2709,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "OF_SPORT": {
+      "lines": 2709,
+      "valid": 2709,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "IN_FAMILY": {
+      "lines": 2709,
+      "valid": 2709,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "AT_VENUE": {
+      "lines": 2646,
+      "valid": 2646,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "NEXT_GAMES": {
+      "lines": 22,
+      "valid": 22,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "HAS_AWARD": {
+      "lines": 8457,
+      "valid": 8457,
+      "rejected": 0,
+      "seconds": 0.3
+    },
+    "AWARDED_TO": {
+      "lines": 11079,
+      "valid": 11079,
+      "rejected": 0,
+      "seconds": 0.3
+    },
+    "AWARD_NOC": {
+      "lines": 8429,
+      "valid": 8429,
+      "rejected": 0,
+      "seconds": 0.2
+    },
+    "RESULT": {
+      "lines": 6553,
+      "valid": 6553,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "DIRECTED": {
+      "lines": 555,
+      "valid": 555,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "ACTED_IN": {
+      "lines": 3084,
+      "valid": 3084,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "PRODUCED": {
+      "lines": 1144,
+      "valid": 1144,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "WROTE": {
+      "lines": 949,
+      "valid": 949,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "HELD_OFFICE": {
+      "lines": 240,
+      "valid": 240,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "PRECEDED_BY": {
+      "lines": 229,
+      "valid": 229,
+      "rejected": 0,
+      "seconds": 0.1
+    },
+    "SUCCEEDED_BY": {
+      "lines": 234,
+      "valid": 234,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "ABOUT_EVENT": {
+      "lines": 47,
+      "valid": 47,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "REFERS_TO": {
+      "lines": 2,
+      "valid": 2,
+      "rejected": 0,
+      "seconds": 0.0
+    },
+    "HAS_CHUNK": {
+      "lines": 49121,
+      "valid": 49121,
+      "rejected": 0,
+      "seconds": 1.2
+    },
+    "HAS_TERM": {
+      "lines": 2498828,
+      "valid": 2498828,
+      "rejected": 0,
+      "seconds": 77.7
+    }
+  },
+  "build_seconds": 193.4
+}
