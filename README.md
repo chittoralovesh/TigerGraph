@@ -64,7 +64,7 @@ Graph counts after loading the corpus: see [`artifacts/graph_counts.json`](artif
 | `olympic_events` | `find_events` | filtered event scan (sport, year, season, gender, event, NOC, medal); complete lists, trends with max/min, which editions exist |
 | `medal_count` | `medal_table` | server-side medal table by NOC over the matching events |
 | `repeat_winners` | `repeat_winners` | Athlete ← MedalAward ← Event traversal grouped by event family: same event won at ≥ N Games |
-| `athlete_record` | `athlete_medals` | an athlete's medals and final-standing rows across all event documents |
+| `athlete_record` | `athlete_medals` | an athlete's medals (individual and team/relay medals returned separately) and final-standing rows across all event documents |
 | `event_sources` | `event_evidence` | evidence bundle: event article, results, and every linked/referenced source record with authority and time |
 | `games_list` | `list_games` | editions in the corpus and the next edition (resolves "the Games after 2024") |
 | `film_lookup` | `film_search` | filmography filters by person/role/year with gross and budget |
@@ -81,7 +81,7 @@ Graph counts after loading the corpus: see [`artifacts/graph_counts.json`](artif
 3. **evidence_check** (code, TigerGraph): for the events in play (a narrow event lookup, or events linked to any source record that text search surfaced) the agent pulls the evidence bundle with every linked source record, even if the plan did not ask for it — conflicting or provisional records are never missed.
 4. **llm_answer** (LLM): answers from tool results only, under the conflict rules below, or asks for up to 3 more calls (at most 2 extra rounds).
 5. **absence check** (code): an answer of `not_in_corpus` is only accepted after a full-text search has been run; otherwise the search runs and the answer step repeats.
-6. **verify** (code): citations must be doc_ids actually returned by TigerGraph in this run; `not_in_corpus` forces `answer: null`; token totals are the exact sum of the LLM steps.
+6. **verify** (code): citations must be doc_ids actually returned by TigerGraph in this run; an answer whose only content is that the fact is not recorded/confirmed becomes `not_in_corpus`, and a bare "Yes."/"No." gets its stated reason appended (the trace step records either rule); `not_in_corpus` forces `answer: null`; token totals are the exact sum of the LLM steps.
 
 **Conflict and honesty rules** (in the answer prompt, stated generally):
 authority tier first; then distinguish event time, effective time and publication time — a later
@@ -104,36 +104,38 @@ no hard-coded answers (`scripts/validate_submission.py` checks the code for ques
 
 ## Setup
 
-Requirements: Docker, Python 3.11, a Groq API key (https://console.groq.com/keys).
+Requirements: Docker, Python 3.11, a Gemini API key (put it in `.env` as `HACKATHON_GEMINI_API_KEY`; never commit it).
 
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.lock      # Linux/macOS: .venv/bin/pip
-cp .env.example .env                                # add GROQ_API_KEY
+cp .env.example .env                                # add HACKATHON_GEMINI_API_KEY
 ./build.sh hackathon-resources-round2/corpus.jsonl  # ~15 min first time (query install ~7 min)
 ```
 
 - TigerGraph: `tigergraph/community:4.2.5` pinned in `docker-compose.yml` (GraphStudio on http://localhost:14240).
-- LLM: `qwen/qwen3.8-27b` on Groq, temperature 0, fixed seed; pinned, with no fallback to another model (re-running a question reproduces the same answer). Any reasoning tokens are counted as output tokens. `openai/gpt-oss-120b` (Groq) and Gemini (`LLM_PROVIDER=gemini`) also work through the same interface. Cost in metrics.json uses Groq's list price for the model ($0.80 / $4.00 per 1M input / output tokens).
-- Latency note: on Groq's free tier (8,000 tokens/minute) part of each question's wall-clock time is waiting for the rate limit; the trace shows each LLM step's time including those waits.
+- LLM: `gemini-3.1-pro-preview` (Gemini API), temperature 0, fixed seed, thinking budget 2,048 tokens per call; pinned, with no fallback to another model. Thinking tokens are counted as output tokens. Cost in metrics.json uses the list price ($2.00 / $12.00 per 1M input / output tokens). Groq (`LLM_PROVIDER=groq`, e.g. `qwen/qwen3.8-27b`) works through the same interface — see `.env.example`.
+- Evidence budget: the answer step sees up to 40,000 characters of tool results (15,000 per tool result); configurable with `EVIDENCE_CHARS` / `RESULT_CHARS`.
 - Dependencies: `requirements.lock` (exact versions of every package).
 
 ## Results (`metrics.json`)
 
 | | public (50) | hidden (50) |
 |---|---|---|
-| accuracy (deterministic fact-level match vs. public gold) | **87.6 %** | — (no gold) |
-| status accuracy (answered / partial / not_in_corpus) | 98 % | — |
-| citation recall / precision | 0.956 / 0.922 | — |
-| `not_in_corpus` answers | 4 | 5 |
-| tokens per question (input + output) | 4,924 | 4,994 |
-| latency p50 / p95 | 33.9 s / 52.3 s | 32.2 s / 58.6 s |
-| LLM calls / TigerGraph queries per question | 2.1 / 2.4 | 2.1 / 2.8 |
+| accuracy (deterministic fact-level match vs. public gold) | **90.0 %** | — (no gold) |
+| accuracy graded by meaning (LLM judge, `scripts/judge_public.py`) | **98.0 %** | — |
+| status accuracy (answered / partial / not_in_corpus) | 100 % | — |
+| citation recall / precision | 0.931 / 0.965 | — |
+| `not_in_corpus` answers | 4 | 6 |
+| tokens per question (input + output, incl. thinking) | 5,798 | 6,544 |
+| latency p50 / p95 | 10.2 s / 17.6 s | 11.8 s / 18.7 s |
+| LLM calls / TigerGraph queries per question | 2.1 / 2.1 | 2.2 / 2.5 |
 | answers with ≥ 1 TigerGraph step | 50 / 50 | 50 / 50 |
-| LLM cost (list price) | $0.24 | $0.25 |
+| LLM cost (list price) | $1.03 | $1.27 |
 
-Most of the latency is Groq free-tier rate-limit waiting (8,000 tokens/minute); model compute per
-LLM step is typically 1–3 s, and a TigerGraph query takes 50 ms at the median (152 ms at p90).
+The deterministic score counts exact gold facts (so a correct answer worded differently can lose
+points); the LLM judge grades each answer against the gold by meaning (1 / 0.5 / 0). A TigerGraph
+query takes about 50 ms at the median; nearly all latency is LLM time.
 
 ## Outputs and audit
 
@@ -145,5 +147,5 @@ LLM step is typically 1–3 s, and a TigerGraph query takes 50 ms at the median 
 | graph counts | `artifacts/graph_counts.json` |
 | git tag | `scripts/tag_submission.sh` |
 | self-audit | `python scripts/validate_submission.py` (keys, token sums, latency, every TigerGraph step matched in the log, citations exist, metrics recompute, no question ids in code) |
-| public scoring | `python scripts/evaluate_public.py answers_public.jsonl hackathon-resources-round2/questions_public.jsonl` |
+| public scoring | `python scripts/evaluate_public.py answers_public.jsonl hackathon-resources-round2/questions_public.jsonl` (exact facts); `python scripts/judge_public.py answers_public.jsonl hackathon-resources-round2/questions_public.jsonl` (LLM judge, by meaning) |
 | tests | `python tests/test_ingest.py` |

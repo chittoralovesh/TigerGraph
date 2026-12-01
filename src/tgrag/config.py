@@ -40,6 +40,10 @@ LLM_THINKING_BUDGET = int(env("LLM_THINKING_BUDGET", "0"))
 # Groq reasoning models (gpt-oss): effort level and extra completion budget for reasoning tokens
 LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", "low")
 LLM_REASONING_TOKENS = int(env("LLM_REASONING_TOKENS", "1500"))
+# evidence shown to the answer step (characters): per tool result, and all results together.
+# 16000 keeps a prompt under the Groq free tier's per-request limit; larger budgets suit paid tiers.
+RESULT_CHARS = int(env("RESULT_CHARS", "9000"))
+EVIDENCE_CHARS = int(env("EVIDENCE_CHARS", "16000"))
 # USD per 1M tokens, used only for the cost figure in metrics.json
 PRICE_IN = float(env("LLM_PRICE_IN_PER_M", "0.80"))
 PRICE_OUT = float(env("LLM_PRICE_OUT_PER_M", "4.00"))

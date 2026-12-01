@@ -52,7 +52,9 @@ class GeminiLLM:
         from google import genai
         from google.genai import types
 
-        keys = [os.environ.get(k, "").strip() for k in ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4")]
+        hk = os.environ.get("HACKATHON_GEMINI_API_KEY", "").strip()
+        keys = [hk] if hk else [os.environ.get(k, "").strip() for k in
+                                ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4")]
         self.keys = [k for k in keys if k]
         if not self.keys:
             raise RuntimeError("GEMINI_API_KEY is not set (see .env.example)")
@@ -64,11 +66,13 @@ class GeminiLLM:
     def complete(self, system: str, prompt: str, max_output_tokens: int = 1200, json_mode: bool = True) -> LLMReply:
         from google.genai import types
 
+        # max_output_tokens includes thinking tokens on Gemini, so the thinking budget is added on top
+        budget = config.LLM_THINKING_BUDGET
         cfg = types.GenerateContentConfig(
-            temperature=0.0, top_p=1.0, seed=7, max_output_tokens=max_output_tokens,
+            temperature=0.0, top_p=1.0, seed=7, max_output_tokens=max_output_tokens + max(budget, 0),
             system_instruction=system,
             response_mime_type="application/json" if json_mode else "text/plain",
-            thinking_config=types.ThinkingConfig(thinking_budget=config.LLM_THINKING_BUDGET),
+            thinking_config=types.ThinkingConfig(thinking_budget=budget),
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         last = None

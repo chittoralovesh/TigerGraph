@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -25,8 +26,8 @@ from .tools import TOOLS, ToolContext, catalog, run_tool
 
 MAX_CALLS_PER_ROUND = 4
 MAX_ROUNDS = 2          # answer rounds (each may request more calls once)
-RESULT_CHARS = 9000     # per tool result in the answer prompt
-EVIDENCE_CHARS = 16000  # all tool results together (keeps a prompt under ~5.5k tokens)
+RESULT_CHARS = config.RESULT_CHARS      # per tool result in the answer prompt
+EVIDENCE_CHARS = config.EVIDENCE_CHARS  # all tool results together
 STATUSES = ("answered", "partial", "not_in_corpus")
 
 
@@ -113,6 +114,17 @@ class Agent:
         t_v = time.perf_counter()
         status = final.get("status") if final.get("status") in STATUSES else "partial"
         answer = final.get("answer")
+        status_rule = ""
+        if status != "not_in_corpus" and _states_absence(answer):
+            # a short answer whose only content is "not recorded / not confirmed" is a not_in_corpus answer
+            status_rule = f"{status}->not_in_corpus (answer only states the fact is not recorded)"
+            final["explanation"] = f"{answer} {final.get('explanation') or ''}".strip()
+            status = "not_in_corpus"
+        if (status != "not_in_corpus" and isinstance(answer, str) and _BARE_VERDICT.fullmatch(answer)
+                and (final.get("explanation") or "").strip()):
+            # a bare "Yes."/"No." is not self-contained: the verdict is followed by its stated reason
+            status_rule = "bare verdict -> verdict + explanation"
+            answer = f"{answer.strip().rstrip('.!')}. {final['explanation'].strip()}"
         if status == "not_in_corpus":
             answer = None
         cites = []
@@ -121,7 +133,8 @@ class Agent:
             if c in ctx.seen_docs and c not in cites:
                 cites.append(c)
         add({"tool": "verify", "tigergraph": False, "ms": int(round((time.perf_counter() - t_v) * 1000)),
-             "dropped_citations": [c for c in (final.get("citations") or []) if str(c).strip() not in cites]})
+             "dropped_citations": [c for c in (final.get("citations") or []) if str(c).strip() not in cites],
+             **({"status_rule": status_rule} if status_rule else {})})
 
         llm_steps = [s for s in trace if "input_tokens" in s]
         return {
@@ -208,6 +221,20 @@ def _fit(blocks: list[str], budget: int = EVIDENCE_CHARS) -> str:
     return "\n\n".join(b if len(b) <= n else b[:n] + "...<truncated>" for b, n in zip(blocks, sizes))
 
 
+_ABSENCE = re.compile(r"\b(no|not|never)\b[^.;]{0,40}\b(recorded|confirmed|verified|documented|established|"
+                      r"in the corpus|available)\b", re.I)
+
+
+_BARE_VERDICT = re.compile(r"\s*(yes|no)\s*[.!]?\s*", re.I)
+
+
+def _states_absence(answer) -> bool:
+    """True for a short free-text answer that only says the asked-for fact is not recorded/confirmed.
+    Reasoned verdicts ("No. ...", "Yes, ...") and structured answers are never affected."""
+    return (isinstance(answer, str) and len(answer) < 200 and not re.match(r"\s*(yes|no)\s*[.,:;!]", answer, re.I)
+            and bool(_ABSENCE.search(answer)))
+
+
 def _is_prev(v) -> bool:
     """The planner refers to the previous call's doc_ids ("FROM_PREVIOUS", "<from previous>", [...])."""
     if isinstance(v, str):
@@ -219,7 +246,7 @@ def _is_prev(v) -> bool:
 
 def _doc_ids(res: dict) -> list[str]:
     ids: list[str] = []
-    for key in ("events", "medals", "repeat_winners", "films", "passages"):
+    for key in ("events", "medals", "individual_medals", "team_medals", "repeat_winners", "films", "passages"):
         for r in res.get(key, []) if isinstance(res, dict) else []:
             d = r.get("doc_id") if isinstance(r, dict) else None
             if d and d not in ids:

@@ -36,16 +36,17 @@ Evidence rules
    Missing evidence is not evidence of absence: say "not recorded in the corpus" rather than "did not happen".
 4. Citations: doc_ids from the tool results that directly support the stated facts (include the documents establishing a conflict's resolution). No unrelated ids.
 
-Answer format: "answer" must itself contain every part the question asks for (e.g. who AND when; registered AND competed); the explanation is not scored as the answer. "answer" is a JSON value shaped to the question:
-- one fact -> a short string (name, number with context);
+Answer format: "answer" must itself contain every part the question asks for (e.g. who AND when; registered AND competed); the explanation is not scored as the answer, so the answer must be self-contained and never just "Yes"/"No" or a bare name when the question is about a dispute, a correction or a time. "answer" is a JSON value shaped to the question:
+- one fact -> a short string (name, number with context). Give a person with their NOC code, e.g. "Name (NOC)". If the sources disagree or change over time, append after a semicolon the standing of the fact: provisional/unofficial vs official, and the decision and time from which it is effective (e.g. "X (NOC); provisional display at 21:07, not the final result" or "Venue; effective from the signed 1 July decision");
 - a list -> array of objects with the requested fields plus the key identifying detail from the results (e.g. the gold medallist of each event) (e.g. {{"athlete","event","years"}}, {{"year","event","medal"}}, {{"film","year"}});
 - winner + count -> object (e.g. {{"noc":"JPN","golds":8}}); count + names -> {{"count":n,"nations":[...]}};
+- counts of different populations (registered vs competed) -> object with each count plus every other count the official record states for the same field (e.g. when it says "N athletes from M nations", include "nations": M);
 - series -> {{"rows":[{{"year":..,"nations":..}}],"max_year":..,"min_year":..}};
 - partial -> {{"found":[...],"not_in_corpus":[...]}} or {{"claims":[...],"confirmed":null}};
 - superlative ("which event had the most/fewest") -> object with the item and its value, e.g. {{"event":...,"nations":12}};
-- explanations / yes-no -> one or two sentences: the verdict first, then the specifics that settle it (which source said what, its authority, the official decision and the date/time it became effective, what was provisional, superseded, recycled or unverified).
+- explanations / yes-no / why -> one or two sentences in "answer" itself: the verdict first ("No." / "Yes."), then the specifics that settle it (which source said what, its authority, the official decision and the date/time it became effective, what was provisional, superseded, recycled or unverified, and which claims remain unverified). For "why" include every distinct reason or figure the sources give.
 Use names, NOC codes and full event names exactly as in the results (e.g. "Women's freestyle 63 kg", not "63 kg"). Sort lists sensibly (by year, then name).
-For an athlete's medal record, give year, full event name and medal in every row; list individual events in the main list and put team/relay medals (team_event=true) in a separate "team_medals" field.
+For an athlete's medal record, "answer" is the array of the athlete's individual medals (from individual_medals), each row with year, full event name and medal; do not put team/relay medals in "answer" unless the question asks for team or relay medals, but mention them in "explanation".
 "Why"/"how" answers: give the cause plus the concrete details the sources state (who, exact figures, what changed as a result, e.g. resulting medal reallocation).
 Fictional LA 2028 documents are part of the corpus and are valid evidence like any other document.
 

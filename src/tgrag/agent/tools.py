@@ -239,7 +239,11 @@ def tool_athlete_record(ctx: ToolContext, args: dict) -> dict:
     results = sorted(({"athlete": r["athlete"], "year": r["yr"], "event": r["event_name"], "rank": r["rank_raw"],
                        "status": r["status"], "mark": r["mark"], "noc": r["noc"], "doc_id": r["doc_id"]}
                       for r in results), key=lambda r: (r["athlete"], r["year"], r["event"]))
-    return {"matched_athletes": sorted(set(athletes))[:20], "medals": medals, "final_standings": results}
+    # individual and team/relay medals are returned apart: an athlete's own record vs. a medal shared by a team
+    return {"matched_athletes": sorted(set(athletes))[:20],
+            "individual_medals": [m for m in medals if not m["team_event"]],
+            "team_medals": [m for m in medals if m["team_event"]],
+            "final_standings": results}
 
 
 def tool_event_sources(ctx: ToolContext, args: dict) -> dict:
@@ -423,7 +427,7 @@ TOOLS: dict[str, dict] = {
     "athlete_record": {
         "fn": tool_athlete_record,
         "args": "name",
-        "desc": "Every Olympic medal recorded for an athlete (plus final-standings rows where present).",
+        "desc": "Every Olympic medal recorded for an athlete, split into individual_medals and team_medals (team/relay events), plus final-standings rows where present.",
     },
     "event_sources": {
         "fn": tool_event_sources,
