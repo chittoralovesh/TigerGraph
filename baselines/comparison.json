@@ -1,0 +1,41 @@
+{
+  "rag": {
+    "questions": 50,
+    "accuracy_pct": 41.8,
+    "status_accuracy_pct": 70.0,
+    "citation_recall_avg": 0.536,
+    "citation_precision_avg": 0.862,
+    "tokens_per_query_avg": 1994.9,
+    "latency_s_avg": 4.93,
+    "latency_s_p50": 4.46,
+    "llm_calls_per_query_avg": 1,
+    "tigergraph_queries_per_query_avg": 1,
+    "cost_usd_total": 0.4267
+  },
+  "graphrag": {
+    "questions": 50,
+    "accuracy_pct": 46.0,
+    "status_accuracy_pct": 80.0,
+    "citation_recall_avg": 0.612,
+    "citation_precision_avg": 0.888,
+    "tokens_per_query_avg": 5289.7,
+    "latency_s_avg": 5.56,
+    "latency_s_p50": 5.23,
+    "llm_calls_per_query_avg": 1,
+    "tigergraph_queries_per_query_avg": 3,
+    "cost_usd_total": 0.7929
+  },
+  "agentic_graphrag": {
+    "questions": 50,
+    "accuracy_pct": 90.0,
+    "status_accuracy_pct": 100.0,
+    "citation_recall_avg": 0.931,
+    "citation_precision_avg": 0.965,
+    "tokens_per_query_avg": 5798.0,
+    "latency_s_avg": 11.29,
+    "latency_s_p50": 10.23,
+    "llm_calls_per_query_avg": 2.1,
+    "tigergraph_queries_per_query_avg": 2.08,
+    "cost_usd_total": 1.0282
+  }
+}

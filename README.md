@@ -137,6 +137,36 @@ The deterministic score counts exact gold facts (so a correct answer worded diff
 points); the LLM judge grades each answer against the gold by meaning (1 / 0.5 / 0). A TigerGraph
 query takes about 50 ms at the median; nearly all latency is LLM time.
 
+## Three pipelines compared (`baselines/comparison.json`)
+
+All three use the same LLM (`gemini-3.1-pro-preview`, same settings), the same TigerGraph graph,
+the same 50 public questions and the same scorers. The baselines are selected with `PIPELINE`:
+
+```
+PIPELINE=rag      ./run.sh questions_public.jsonl baselines/answers_public_rag.jsonl
+PIPELINE=graphrag ./run.sh questions_public.jsonl baselines/answers_public_graphrag.jsonl
+python scripts/compare_pipelines.py
+```
+
+- **RAG**: BM25 passage retrieval (`text_search`, top 8 passages) → one LLM answer call.
+- **GraphRAG**: the same passages plus a fixed graph expansion (passage → the event it is about
+  via `source_events` → `event_evidence` with medals, results and every linked source record) → one LLM answer call.
+- **Agentic GraphRAG**: the agent described above (plans its own tool calls, evidence check, extra rounds, code verify).
+
+| | RAG | GraphRAG | Agentic GraphRAG |
+|---|---|---|---|
+| accuracy (deterministic fact match) | 41.8 % | 46.0 % | **90.0 %** |
+| accuracy graded by meaning (LLM judge) | 51.0 % | 56.0 % | **98.0 %** |
+| status accuracy | 70 % | 80 % | **100 %** |
+| citation recall / precision | 0.536 / 0.862 | 0.612 / 0.888 | 0.931 / 0.965 |
+| tokens per query | 1,995 | 5,290 | 5,798 |
+| latency avg (p50) | 4.9 s (4.5 s) | 5.6 s (5.2 s) | 11.3 s (10.2 s) |
+| LLM calls / TigerGraph queries per query | 1 / 1 | 1 / 3 | 2.1 / 2.1 |
+
+Text retrieval alone misses complete lists, counts and cross-Games trends; adding the graph
+neighbourhood brings in the source records needed for disputes; the agent's targeted structured
+queries and conflict rules are what close the gap.
+
 ## Outputs and audit
 
 | Item | Where |

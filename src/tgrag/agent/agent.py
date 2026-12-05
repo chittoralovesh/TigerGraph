@@ -286,7 +286,12 @@ def _answer_with_quota_pause(agent: Agent, question: str, qid: str, max_waits: i
 
 def answer_file(questions: Path, out: Path, run_id: str) -> None:
     client = TigerGraphClient(run_id=run_id)
-    agent = Agent(client)
+    mode = os.environ.get("PIPELINE", "agentic")
+    if mode == "agentic":
+        agent = Agent(client)
+    else:   # comparison pipelines: rag | graphrag
+        from .baselines import Baseline
+        agent = Baseline(mode, client)
     qs = [json.loads(l) for l in questions.read_text(encoding="utf-8").splitlines() if l.strip()]
     t0 = time.time()
     done: dict[str, str] = {}
